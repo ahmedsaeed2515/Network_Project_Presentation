@@ -1,8 +1,14 @@
 /* Deck engine: navigation, fragment builds, lightbox, notes, overview, print. */
 (function () {
   'use strict';
-  const SLIDES = window.SLIDES || [];
-  const PARTS = window.SLIDE_PARTS || [];
+  const SLIDES_EN = window.SLIDES || [];
+  const PARTS_EN = window.SLIDE_PARTS || [];
+  const SLIDES_AR = window.SLIDES_AR || SLIDES_EN;
+  const PARTS_AR = window.SLIDE_PARTS_AR || PARTS_EN;
+  const STAGES_AR = window.STAGES_AR || {};
+  let lang = localStorage.getItem('ospf_deck_lang') === 'ar' ? 'ar' : 'en';
+  let SLIDES = lang === 'ar' ? SLIDES_AR : SLIDES_EN;
+  let PARTS = lang === 'ar' ? PARTS_AR : PARTS_EN;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const $slides = document.getElementById('slides');
@@ -10,37 +16,43 @@
   const $toast = document.getElementById('toast');
 
   /* ---------- build DOM ---------- */
-  const sections = SLIDES.map((s, i) => {
-    const el = document.createElement('section');
-    el.className = 'slide';
-    el.dataset.index = i;
-    el.dataset.part = s.part == null ? '' : s.part;
-    if (s.stage) el.dataset.stage = s.stage;
-    const chromeTop = s.part == null ? '' : `
-      <div class="chrome-top">
-        <span class="chrome-part">${PARTS[s.part] ? PARTS[s.part].name : ''}</span>
-        ${s.stage ? `<ol class="chrome-stages">
-          ${['goal', 'steps', 'result', 'proof', 'why'].map((st) => `<li class="${st === s.stage ? 'on' : ''}" data-stage="${st}">${st}</li>`).join('')}
-        </ol>` : ''}
-      </div>`;
-    el.innerHTML = `${chromeTop}
-      <div class="slide-inner">
-        ${s.title ? `<h2 class="slide-title">${s.title}</h2>` : ''}
-        <div class="slide-body">${s.html}</div>
-      </div>
-      <div class="chrome-bottom">
-        <span class="chrome-page">${i + 1} / ${SLIDES.length}</span>
-      </div>`;
-    $slides.appendChild(el);
-    return el;
-  });
-
-  /* max fragment index per slide */
-  const maxBuild = sections.map((el) => {
-    let max = 0;
-    el.querySelectorAll('[data-b]').forEach((n) => { max = Math.max(max, +n.dataset.b || 0); });
-    return max;
-  });
+  let sections = [];
+  let maxBuild = [];
+  function buildSlides() {
+    SLIDES = lang === 'ar' ? SLIDES_AR : SLIDES_EN;
+    PARTS = lang === 'ar' ? PARTS_AR : PARTS_EN;
+    $slides.innerHTML = '';
+    sections = SLIDES.map((s, i) => {
+      const el = document.createElement('section');
+      el.className = 'slide';
+      el.dataset.index = i;
+      el.dataset.part = s.part == null ? '' : s.part;
+      if (s.stage) el.dataset.stage = s.stage;
+      const chromeTop = s.part == null ? '' : `
+        <div class="chrome-top">
+          <span class="chrome-part">${PARTS[s.part] ? PARTS[s.part].name : ''}</span>
+          ${s.stage ? `<ol class="chrome-stages">
+            ${['goal', 'steps', 'result', 'proof', 'why'].map((st) => `<li class="${st === s.stage ? 'on' : ''}" data-stage="${st}">${lang === 'ar' ? (STAGES_AR[st] || st) : st}</li>`).join('')}
+          </ol>` : ''}
+        </div>`;
+      el.innerHTML = `${chromeTop}
+        <div class="slide-inner">
+          ${s.title ? `<h2 class="slide-title">${s.title}</h2>` : ''}
+          <div class="slide-body">${s.html}</div>
+        </div>
+        <div class="chrome-bottom">
+          <span class="chrome-page">${i + 1} / ${SLIDES.length}</span>
+        </div>`;
+      $slides.appendChild(el);
+      return el;
+    });
+    maxBuild = sections.map((el) => {
+      let max = 0;
+      el.querySelectorAll('[data-b]').forEach((n) => { max = Math.max(max, +n.dataset.b || 0); });
+      return max;
+    });
+  }
+  buildSlides();
 
   let cur = 0;
   let build = 0;
@@ -73,6 +85,7 @@
     });
     sections[cur].classList.toggle('static', still);
     applyBuild();
+    animateCounts();
     updateControls();
     updateProgress();
     updateNotes();
@@ -102,19 +115,82 @@
     $stage.style.setProperty('--scale', Math.min($viewport.clientWidth / 1920, $viewport.clientHeight / 1080));
   }
   window.addEventListener('resize', fit);
-  document.addEventListener('fullscreenchange', fit);
+  document.addEventListener('fullscreenchange', () => {
+    document.body.classList.toggle('is-fullscreen', !!document.fullscreenElement);
+    fit();
+  });
 
   /* ---------- on-screen controls: whole slides, no builds ---------- */
   const $ctlPrev = document.getElementById('ctl-prev');
   const $ctlNext = document.getElementById('ctl-next');
   const $ctlPage = document.getElementById('ctl-page');
+  const $ctlOver = document.getElementById('ctl-over');
+  const $ctlNotes = document.getElementById('ctl-notes');
+  const $ctlTheme = document.getElementById('ctl-theme');
+  const $ctlLang = document.getElementById('ctl-lang');
+  const SUN_SVG = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>';
+  const MOON_SVG = '<svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+
+  function applyTheme(theme) {
+    const isLight = theme === 'light';
+    document.body.classList.toggle('light', isLight);
+    $ctlTheme.innerHTML = isLight ? MOON_SVG : SUN_SVG;
+    $ctlTheme.classList.toggle('active', isLight);
+    localStorage.setItem('ospf_deck_theme', isLight ? 'light' : 'dark');
+  }
+  function toggleTheme() {
+    applyTheme(document.body.classList.contains('light') ? 'dark' : 'light');
+  }
+
+  function applyLang(nextLang, rebuild) {
+    lang = nextLang === 'ar' ? 'ar' : 'en';
+    document.documentElement.lang = lang;
+    document.body.classList.toggle('rtl', lang === 'ar');
+    $ctlLang.textContent = lang === 'ar' ? 'EN' : 'عربي';
+    $ctlLang.classList.toggle('active', lang === 'ar');
+    localStorage.setItem('ospf_deck_lang', lang);
+    document.getElementById('lb-region').textContent = lang === 'ar' ? 'إظهار سطور الدليل' : 'Show evidence lines';
+    document.getElementById('lb-full').textContent = lang === 'ar' ? 'إظهار الصورة كاملة' : 'Show whole screenshot';
+    document.getElementById('lb-close').textContent = lang === 'ar' ? 'إغلاق (Esc)' : 'Close (Esc)';
+    if (rebuild) {
+      buildSlides();
+      buildOverview();
+      build = Math.min(build, maxBuild[cur] || 0);
+      render(false);
+    }
+  }
+  function toggleLang() { applyLang(lang === 'ar' ? 'en' : 'ar', true); }
+
   function jump(i) { goTo(i, maxBuild[clampIndex(i)], true); }
   $ctlPrev.addEventListener('click', () => jump(cur - 1));
   $ctlNext.addEventListener('click', () => jump(cur + 1));
+  $ctlOver.addEventListener('click', (e) => { toggleOverview(); e.currentTarget.blur(); });
+  $ctlNotes.addEventListener('click', (e) => { toggleNotes(); e.currentTarget.blur(); });
+  $ctlTheme.addEventListener('click', (e) => { toggleTheme(); e.currentTarget.blur(); });
+  $ctlLang.addEventListener('click', (e) => { toggleLang(); e.currentTarget.blur(); });
   document.getElementById('ctl-full').addEventListener('click', (e) => {
     toggleFullscreen();
     e.currentTarget.blur();
   });
+
+  function animateCounts() {
+    sections[cur].querySelectorAll('[data-count]').forEach((el) => {
+      const target = +el.dataset.count;
+      const box = el.closest('[data-b]');
+      if (box && !box.classList.contains('revealed')) return;
+      if (el.dataset.counted === String(cur)) return;
+      el.dataset.counted = String(cur);
+      if (reduceMotion || still || target <= 0) { el.textContent = target; return; }
+      const t0 = performance.now();
+      const dur = 480;
+      function tick(now) {
+        const p = Math.min(1, (now - t0) / dur);
+        el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3)));
+        if (p < 1) requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+  }
   function updateControls() {
     $ctlPrev.disabled = cur === 0;
     $ctlNext.disabled = cur === SLIDES.length - 1;
@@ -139,12 +215,18 @@
   const $notesNext = document.getElementById('notes-next');
   function updateNotes() {
     const s = SLIDES[cur];
-    $notesTitle.textContent = s.title || '(title slide)';
+    $notesTitle.textContent = s.title || (lang === 'ar' ? '(شريحة العنوان)' : '(title slide)');
     $notesBody.textContent = s.notes || '';
     const n = SLIDES[cur + 1];
-    $notesNext.textContent = n ? `Next: ${n.title || '(title slide)'}` : '';
+    $notesNext.textContent = n ? `${lang === 'ar' ? 'التالي: ' : 'Next: '}${n.title || (lang === 'ar' ? '(شريحة العنوان)' : '(title slide)')}` : '';
   }
-  function toggleNotes() { $notes.hidden = !$notes.hidden; document.body.classList.toggle('notes-open', !$notes.hidden); fit(); }
+  function toggleNotes() {
+    $notes.hidden = !$notes.hidden;
+    const open = !$notes.hidden;
+    document.body.classList.toggle('notes-open', open);
+    $ctlNotes.classList.toggle('active', open);
+    fit();
+  }
 
   /* ---------- overview ---------- */
   const $overview = document.getElementById('overview');
@@ -159,13 +241,17 @@
   buildOverview();
   $overview.addEventListener('click', (e) => {
     const btn = e.target.closest('.ov-card');
-    if (!btn) return;
-    goTo(+btn.dataset.i, 0);
-    toggleOverview(false);
+    if (btn) {
+      goTo(+btn.dataset.i, 0);
+      toggleOverview(false);
+      return;
+    }
+    if (e.target === $overview) toggleOverview(false);
   });
   function toggleOverview(force) {
-    const open = force == null ? $overview.hidden : !force;
+    const open = force == null ? $overview.hidden : !!force;
     $overview.hidden = !open;
+    $ctlOver.classList.toggle('active', open);
   }
 
   /* ---------- fullscreen ---------- */
@@ -206,14 +292,18 @@
       return;
     }
     switch (k) {
-      case 'ArrowRight': case ' ': case 'PageDown': e.preventDefault(); next(); break;
-      case 'ArrowLeft': case 'PageUp': e.preventDefault(); prev(); break;
+      case 'ArrowRight': e.preventDefault(); jump(cur + 1); break;
+      case 'ArrowLeft': e.preventDefault(); jump(cur - 1); break;
+      case ' ': case 'PageDown': case 'Enter': e.preventDefault(); next(); break;
+      case 'PageUp': case 'Backspace': e.preventDefault(); prev(); break;
       case 'Home': goTo(0, 0); break;
       case 'End': goTo(SLIDES.length - 1, maxBuild[SLIDES.length - 1]); break;
       case 'f': case 'F': toggleFullscreen(); break;
       case 'o': case 'O': toggleOverview(); break;
       case 'n': case 'N': toggleNotes(); break;
-      case 'Escape': $overview.hidden = true; if (!$notes.hidden) toggleNotes(); break;
+      case 't': case 'T': toggleTheme(); break;
+      case 'l': case 'L': toggleLang(); break;
+      case 'Escape': toggleOverview(false); if (!$notes.hidden) toggleNotes(); break;
     }
   });
 
@@ -313,6 +403,8 @@
 
   /* ---------- init ---------- */
   if (reduceMotion) document.body.classList.add('reduce-motion');
+  applyTheme(localStorage.getItem('ospf_deck_theme') || 'dark');
+  applyLang(lang, false);
   fit();
   if (location.hash) fromHash(); else render();
   if (!location.hash) history.replaceState(null, '', '#1');

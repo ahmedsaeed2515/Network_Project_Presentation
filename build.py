@@ -49,6 +49,7 @@ def main():
     css = _inline_fonts((SRC / "styles.css").read_text(encoding="utf-8"))
     topo_js = (SRC / "topology.js").read_text(encoding="utf-8")
     slides_js = (SRC / "slides.js").read_text(encoding="utf-8")
+    slides_ar_js = (SRC / "slides-ar.js").read_text(encoding="utf-8")
     deck_js = (SRC / "deck.js").read_text(encoding="utf-8")
 
     asset_map = build_asset_map()
@@ -61,10 +62,11 @@ def main():
         f"<style>\n{css}\n</style>",
     )
     html = html.replace(
-        '<script src="topology.js"></script>\n<script src="slides.js"></script>\n<script src="deck.js"></script>',
+        '<script src="topology.js"></script>\n<script src="slides.js"></script>\n<script src="slides-ar.js"></script>\n<script src="deck.js"></script>',
         f"<script>\n{assets_js}\n</script>\n"
         f"<script>\n{topo_js}\n</script>\n"
         f"<script>\n{slides_js}\n</script>\n"
+        f"<script>\n{slides_ar_js}\n</script>\n"
         f"<script>\n{deck_js}\n</script>",
     )
 

@@ -2,8 +2,15 @@
    notes/evidence-map.md. Edit META for names and course.                    */
 (function () {
   const META = {
-    course: '[Course name]',
-    team: '[Team member names]',
+    course: 'Network Project',
+    members: [
+      'احمد سعيد',
+      'عاصم عصام',
+      'رمضان عبد الناصر',
+      'عمر شريف',
+      'كمال حجاج',
+      'عمرو',
+    ],
     date: 'December 2026',
   };
 
@@ -97,12 +104,42 @@
         <p class="title-sub">A hands-on lab in GNS3: build it, break it, protect it.</p>
         <dl class="meta">
           <div><dt>Course</dt><dd>${META.course}</dd></div>
-          <div><dt>Team</dt><dd>${META.team}</dd></div>
           <div><dt>Date</dt><dd>${META.date}</dd></div>
         </dl>
       </div>
     </div>`,
     `Hello everyone. Our project is about OSPF security. OSPF is the protocol routers use to share routes. We show how one extra router can steal traffic, and then two ways to stop it. Everything you will see was done in our own GNS3 lab.`);
+
+  add(0, null, 'Team & Project Overview', `
+    <div class="team-slide">
+      <div class="title-hero">
+        <div class="task-card">
+          <div class="task-head">
+            <span class="task-tag">Project Idea &amp; Task</span>
+            <span class="task-env">GNS3 &middot; Cisco IOS 12.4 &middot; Wireshark</span>
+          </div>
+          <p class="task-desc">Simulate how a single rogue router plugged into a user LAN can hijack OSPF routing and blackhole traffic &mdash; then engineer, test, and verify two defenses.</p>
+          <div class="task-pillars">
+            <div class="pillar p-ok"><b>01 &middot; Build</b><span>Healthy OSPF Area 0 baseline</span></div>
+            <div class="pillar p-bad"><b>02 &middot; Break</b><span>Rogue /32 &amp; Null0 hijack</span></div>
+            <div class="pillar p-safe"><b>03 &middot; Defend</b><span>Passive port vs. MD5 auth</span></div>
+          </div>
+        </div>
+        <aside class="team-card">
+          <div class="team-meta">
+            <div><dt>Course</dt><dd>${META.course}</dd></div>
+            <div><dt>Date</dt><dd>${META.date}</dd></div>
+          </div>
+          <div class="team-roster">
+            <h3>Project Team <span>${META.members.length} Members</span></h3>
+            <ul class="member-grid" dir="rtl">
+              ${META.members.map((m, i) => `<li><i>0${i + 1}</i><span>${m}</span></li>`).join('')}
+            </ul>
+          </div>
+        </aside>
+      </div>
+    </div>`,
+    `Before we dive in, here is our team and the core task of the project: build a healthy OSPF network, break it with a rogue router, and defend it with two mitigations.`);
 
   add(0, null, 'Our story in four parts', `
     <ol class="timeline">
@@ -407,7 +444,7 @@
       <div class="reason" data-b="1">
         <h3>Reason 1: lower metric, same type</h3>
         <p>Both default routes are external type 2 (E2). For E2 vs E2, OSPF does not add internal cost: it just compares the seed metric.</p>
-        <div class="vs"><span class="lose">100<small>R3's default</small></span><span class="arrow">&lt;</span><span class="win">1<small>ROGUE's default</small></span></div>
+        <div class="vs"><span class="lose">100<small>R3's default</small></span><span class="arrow">&gt;</span><span class="win">1<small>ROGUE's default (lower wins)</small></span></div>
       </div>
       <div class="reason" data-b="2">
         <h3>Reason 2: longest prefix match</h3>
@@ -636,13 +673,25 @@
 
   add(5, null, 'Wireshark: authenticated vs. unauthenticated Hello', `
     <div class="cols c-55">
-      ${term('R1 and R2, every Hello', [
-        ['o', 'Auth Type: Cryptographic (2)', { hl: 'ok' }],
-        ['o', 'Auth Crypt Key id: 1', { hl: 'ok' }],
-        ['o', 'Auth Crypt Data Length: 16', { hl: 'ok' }],
-        ['o', 'Auth Crypt Sequence Number: 1014994430', { hl: 'ok' }],
-        ['o', 'Auth Crypt Data: f33a9abb30b6ce67cf16811399b75314', { hl: 'ok' }],
-      ], { tone: 'ok', cls: 'small' })}
+      <div class="stack">
+        ${term('R1 and R2, every Hello (134 B)', [
+          ['o', 'Auth Type: Cryptographic (2)', { hl: 'ok' }],
+          ['o', 'Auth Crypt Key id: 1', { hl: 'ok' }],
+          ['o', 'Auth Crypt Data Length: 16', { hl: 'ok' }],
+          ['o', 'Auth Crypt Sequence Number: 1014994430', { hl: 'ok' }],
+          ['o', 'Auth Crypt Data: f33a9abb30b6ce67cf16811399b75314', { hl: 'ok' }],
+        ], { tone: 'ok', cls: 'small' })}
+        <div class="pkt-cmp" data-b="2">
+          <div class="pkt-row bad">
+            <span class="pkt-lbl">Part 2 Rogue &mdash; 90 B</span>
+            <div class="pkt-bar"><span>OSPF Hello</span><span class="seg-null">Auth Type 0 (Null) &mdash; no digest</span></div>
+          </div>
+          <div class="pkt-row ok">
+            <span class="pkt-lbl">Part 4 R1/R2 &mdash; 134 B</span>
+            <div class="pkt-bar"><span>OSPF Hello</span><span class="seg-md5">Auth Type 2 + Key ID 1 + Seq + 16 B MD5</span></div>
+          </div>
+        </div>
+      </div>
       <div class="facts">
         <div class="fact ok"><b data-count="22">22</b><p>Hellos each from R1 (as 10.0.13.1) and R2 (as 10.0.23.1), every one carrying a 16-byte MD5 digest, key ID 1</p></div>
         <div class="fact ok" data-b="1"><p>The sequence number only ever increases, frame after frame &mdash; this stops a captured Hello from being replayed later</p></div>
