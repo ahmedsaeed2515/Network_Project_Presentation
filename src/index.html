@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OSPF Route Injection Attack and Mitigation</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="viewport">
+  <div id="stage">
+    <canvas id="net" width="1920" height="1080" aria-hidden="true"></canvas>
+    <main id="slides"></main>
+  </div>
+</div>
+
+<nav id="controls" aria-label="Slide controls">
+  <button type="button" id="ctl-prev" title="Previous slide (←)" aria-label="Previous slide"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <span id="ctl-page"></span>
+  <button type="button" id="ctl-next" title="Next slide (→)" aria-label="Next slide"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  <button type="button" id="ctl-full" title="Fullscreen (F)" aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+</nav>
+
+<aside id="notes" hidden aria-label="Speaker notes">
+  <header><strong id="notes-title"></strong><span id="notes-next"></span></header>
+  <div id="notes-body"></div>
+</aside>
+
+<div id="overview" hidden aria-label="All slides"></div>
+
+<div id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Screenshot viewer">
+  <div id="lb-canvas"></div>
+  <footer>
+    <span id="lb-caption"></span>
+    <button type="button" id="lb-region">Show evidence lines</button>
+    <button type="button" id="lb-full">Show whole screenshot</button>
+    <button type="button" id="lb-close">Close (Esc)</button>
+  </footer>
+</div>
+
+<div id="toast" hidden></div>
+
+<script src="topology.js"></script>
+<script src="slides.js"></script>
+<script src="deck.js"></script>
+</body>
+</html>
